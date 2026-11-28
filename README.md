@@ -156,7 +156,7 @@ The first start with the module takes about a minute longer than usual; later st
 ## Requirements
 
 - AzerothCore with the Conquest of Azeroth changes (`Conquest-of-AzerothCore/azerothcore-wotlk-coa`).
-- Optional: mod-playerbots (CoA branch) with `patches/playerbots-world-journey.patch`.
+- Optional: mod-playerbots (CoA branch) with `patches/playerbots-world-journey.patch` and `patches/playerbots-journey-routes.patch`.
 
 ## Installation
 
@@ -170,7 +170,8 @@ files.
 1. Clone the module into `modules/`.
 2. Apply the patches: `git apply modules/mod-world-journey/patches/core-level-window.patch` (and, if the server does not
    link, `core-lottery-link.patch`) in the core, and
-   `git apply ../../mod-world-journey/patches/playerbots-world-journey.patch` in `modules/mod-playerbots`.
+   `git apply ../../mod-world-journey/patches/playerbots-world-journey.patch` and `playerbots-journey-routes.patch` in
+   `modules/mod-playerbots`.
 3. Rebuild, and copy `conf/mod_world_journey.conf.dist` next to the other module configs as `mod_world_journey.conf`.
 4. Set the values listed under `settings` in `afk-realm.json`.
 

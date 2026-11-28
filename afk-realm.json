@@ -8,6 +8,12 @@
       "why": "The random bots take their zone levels, their highest level and their mount levels from World Journey, and keep Outland and Northrend when they stop at 60."
     },
     {
+      "name": "Levelling routes on the journey",
+      "target": "mod-playerbots",
+      "file": "patches/playerbots-journey-routes.patch",
+      "why": "CoA Bots' levelling routes (AiPlayerbot.CoaWorld.Leveling) know only the old world at its old levels, and their AreaGuard keeps a bot out of any area whose original level is above it: no bot went to Outland or Northrend any more. With this change the routes and the guard take the zones and levels of the journey."
+    },
+    {
       "name": "The journey in CoA's level scaling",
       "target": "core",
       "file": "patches/core-level-window.patch",

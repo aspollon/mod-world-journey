@@ -892,8 +892,13 @@ namespace journey
                 ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='World Journey: the zones at the levels of the journey, rewritten at every start'");
             db.execute("CREATE TABLE IF NOT EXISTS `" + bot + "` (`name` VARCHAR(32) NOT NULL PRIMARY KEY, `value` INT NOT NULL DEFAULT 0"
                 ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='World Journey: what the random bots take from the journey, rewritten at every start'");
+            std::string const levels = settings.prefix + "_level";
+            db.execute("CREATE TABLE IF NOT EXISTS `" + levels + "` (`part` TINYINT UNSIGNED NOT NULL, `original` TINYINT UNSIGNED NOT NULL, "
+                "`level` TINYINT UNSIGNED NOT NULL, PRIMARY KEY (`part`, `original`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 "
+                "COMMENT='World Journey: an original level of each part at its level of the journey (bots), rewritten at every start'");
             db.execute("DELETE FROM `" + zones + "`");
             db.execute("DELETE FROM `" + bot + "`");
+            db.execute("DELETE FROM `" + levels + "`");
 
             Shape const& shape = CurrentShape();
             int const top = shape.endgame;
@@ -933,6 +938,13 @@ namespace journey
                     place.botMax = top;
                 }
             }
+            std::string levelRows;
+            for (int part = 0; part <= 2; ++part)
+                for (int original = 1; original <= 83; ++original)
+                    levelRows += std::string(levelRows.empty() ? "" : ",") + "(" + std::to_string(part) + "," + std::to_string(original) + "," +
+                        std::to_string(std::clamp(ByPart(original, part), 1, top)) + ")";
+            db.execute("INSERT INTO `" + levels + "` (`part`, `original`, `level`) VALUES " + levelRows);
+
             std::vector<std::string> rows;
             for (auto const& [zone, place] : places)
                 rows.push_back("(" + std::to_string(zone) + "," + std::to_string(place.map) + "," + std::to_string(place.part) + ",'" + place.key + "'," +

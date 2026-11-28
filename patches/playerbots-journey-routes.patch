@@ -1,0 +1,132 @@
+diff --git a/src/Ai/Coa/World/CoaWorldLeveling.cpp b/src/Ai/Coa/World/CoaWorldLeveling.cpp
+index 3e53036..6ca8eee 100644
+--- a/src/Ai/Coa/World/CoaWorldLeveling.cpp
++++ b/src/Ai/Coa/World/CoaWorldLeveling.cpp
+@@ -28,11 +28,14 @@
+ #include "CoaWorldZoneLevels.h"
+ 
+ #include "Config.h"
++#include "DatabaseEnv.h"
+ #include "DBCStores.h"
++#include "Log.h"
+ #include "MapMgr.h"
+ #include "Player.h"
+ #include "ScriptMgr.h"
+ 
++#include <algorithm>
+ #include <atomic>
+ #include <shared_mutex>
+ #include <unordered_map>
+@@ -89,6 +92,59 @@ namespace
+         return area;
+     }
+ 
++    // World Journey: an AreaTable level of each part (0 classic, 1 Outland, 2 Northrend) at its level of the journey.
++    std::unordered_map<uint32, uint8> g_zonePart;
++    std::unordered_map<uint32, uint8> g_journeyLevel;
++
++    uint32 LevelKey(uint8 part, int32 level) { return (uint32(part) << 8) | uint32(std::clamp(level, 0, 255)); }
++
++    void LoadJourney()
++    {
++        if (!WorldDatabase.Query("SHOW TABLES LIKE 'journey_zone'"))
++            return;
++        std::unordered_map<uint32, CoaWorldZones::ZoneLevels> overrides;
++        if (QueryResult result = WorldDatabase.Query("SELECT `zone`, `map`, `part`, `bot_min`, `bot_max` FROM `journey_zone`"))
++            do
++            {
++                Field* fields = result->Fetch();
++                uint32 const zone = fields[0].Get<uint32>();
++                g_zonePart[zone] = fields[2].Get<uint8>();
++                uint8 const botMin = fields[3].Get<uint8>(), botMax = fields[4].Get<uint8>();
++                if (!botMin || zone == 4197)   // Wintergrasp is a battle, not a levelling zone
++                    continue;
++                uint8 sides = CoaWorldZones::SIDE_BOTH;
++                for (CoaWorldZones::ZoneLevels const& z : CoaWorldZones::ZONES)
++                    if (z.zoneId == zone)
++                        sides = z.sides;
++                if (zone == 3430 || zone == 3433)
++                    sides = CoaWorldZones::SIDE_HORDE;
++                else if (zone == 3524 || zone == 3525)
++                    sides = CoaWorldZones::SIDE_ALLIANCE;
++                overrides[zone] = { zone, fields[1].Get<uint32>(), botMin, botMax, sides };
++            } while (result->NextRow());
++        if (WorldDatabase.Query("SHOW TABLES LIKE 'journey_level'"))
++            if (QueryResult result = WorldDatabase.Query("SELECT `part`, `original`, `level` FROM `journey_level`"))
++                do
++                    g_journeyLevel[LevelKey((*result)[0].Get<uint8>(), (*result)[1].Get<int32>())] = (*result)[2].Get<uint8>();
++                while (result->NextRow());
++        if (overrides.empty())
++            return;
++        LOG_INFO("server.loading", "CoA World: the levelling routes follow World Journey ({} zones)", overrides.size());
++        CoaWorldZones::Overrides() = std::move(overrides);
++    }
++
++    // The level a subzone stands at on the journey, or its AreaTable level without it.
++    int32 AreaLevel(AreaTableEntry const* area)
++    {
++        if (g_journeyLevel.empty())
++            return area->area_level;
++        uint32 const zone = area->zone ? area->zone : area->ID;
++        auto part = g_zonePart.find(zone);
++        uint8 const p = part != g_zonePart.end() ? part->second : area->mapid == 530 ? 1 : area->mapid == 571 ? 2 : 0;
++        auto level = g_journeyLevel.find(LevelKey(p, area->area_level));
++        return level != g_journeyLevel.end() ? level->second : area->area_level;
++    }
++
+     void LoadSettings()
+     {
+         auto key = [](char const* name) { return std::string(PREFIX) + name; };
+@@ -131,7 +187,7 @@ bool CoaWorldAreaTooHigh(Player* bot, uint32 mapId, float x, float y, float z)
+     AreaTableEntry const* area = sAreaTableStore.LookupEntry(AreaOf(mapId, x, y, z));
+     if (!area || area->area_level <= 0)
+         return false;
+-    return area->area_level > int32(bot->GetLevel()) + int32(g_areaGuardLevels.load(std::memory_order_relaxed));
++    return AreaLevel(area) > int32(bot->GetLevel()) + int32(g_areaGuardLevels.load(std::memory_order_relaxed));
+ }
+ 
+ class CoaWorldLevelingWorldScript : public WorldScript
+@@ -148,7 +204,11 @@ public:
+             LoadSettings();
+     }
+ 
+-    void OnStartup() override { LoadSettings(); }
++    void OnStartup() override
++    {
++        LoadJourney();
++        LoadSettings();
++    }
+ };
+ 
+ void AddSC_coa_world_leveling()
+diff --git a/src/Ai/Coa/World/CoaWorldZoneLevels.h b/src/Ai/Coa/World/CoaWorldZoneLevels.h
+index db745d5..ee65423 100644
+--- a/src/Ai/Coa/World/CoaWorldZoneLevels.h
++++ b/src/Ai/Coa/World/CoaWorldZoneLevels.h
+@@ -8,6 +8,7 @@
+ #define COA_WORLD_ZONE_LEVELS_H
+ 
+ #include <cstdint>
++#include <unordered_map>
+ 
+ // The levelling zones of Kalimdor and the Eastern Kingdoms, with their level range and the side whose players level
+ // there, apart from the game objects so that tests/coa_world_zone_levels.cpp can check them. Zone ids from the CoA
+@@ -81,8 +82,18 @@ namespace CoaWorldZones
+         { 1377, 1, 55, 60, SIDE_BOTH },      // Silithus
+     };
+ 
++    // World Journey: the zones at the levels of the journey, laid over the table once at startup.
++    inline std::unordered_map<std::uint32_t, ZoneLevels>& Overrides()
++    {
++        static std::unordered_map<std::uint32_t, ZoneLevels> overrides;
++        return overrides;
++    }
++
+     inline ZoneLevels const* Find(std::uint32_t zoneId)
+     {
++        auto const& overrides = Overrides();
++        if (auto itr = overrides.find(zoneId); itr != overrides.end())
++            return &itr->second;
+         for (ZoneLevels const& z : ZONES)
+             if (z.zoneId == zoneId)
+                 return &z;
