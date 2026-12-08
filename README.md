@@ -120,9 +120,6 @@ and may change with its updates - coa.conf has the current ones; when they came,
 times their health and hit twice as hard. AFK Realm switches them off with the module (`CoA.CreatureScaling.Enable =
 0`); set it to 1 to play that harder world. The log says at every start when both are on, with the values in use.
 
-`patches/core-lottery-link.patch` has nothing to do with the journey: CoA's lottery module (October 2026) misses an
-include and does not link with Visual Studio. AFK Realm leaves the patch out by itself once CoA has the fix.
-
 ## Reversible
 
 Every value the module changes in the world database is kept, with its original, in tables of the module
@@ -168,8 +165,7 @@ files.
 **By hand:**
 
 1. Clone the module into `modules/`.
-2. Apply the patches: `git apply modules/mod-world-journey/patches/core-level-window.patch` (and, if the server does not
-   link, `core-lottery-link.patch`) in the core, and
+2. Apply the patches: `git apply modules/mod-world-journey/patches/core-level-window.patch` in the core, and
    `git apply ../../mod-world-journey/patches/playerbots-world-journey.patch` and `playerbots-journey-routes.patch` in
    `modules/mod-playerbots`.
 3. Rebuild, and copy `conf/mod_world_journey.conf.dist` next to the other module configs as `mod_world_journey.conf`.

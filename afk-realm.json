@@ -20,13 +20,6 @@
       "why": "CoA scales only the old world and the classic dungeons, inside their original levels. With this change Outland and Northrend scale too, every dungeon is held between its new entry level and 60, lifted creatures keep their place in their zone - from two levels below to two above - and Journey.Scaling.Forced can make scaling the realm's."
     },
     {
-      "name": "CoA's lottery links on Windows",
-      "target": "core",
-      "file": "patches/core-lottery-link.patch",
-      "notNeededWhen": "modules/mod-coa-lottery/src/CoALottery.cpp|#include \"CellImpl.h\"",
-      "why": "CoA's lottery (mod-coa-lottery, October 2026) misses an include, and the server does not link with Visual Studio. Left out by itself as soon as CoA has the fix."
-    },
-    {
       "name": "Dungeons alone in the Dungeon Finder",
       "target": "core",
       "file": "patches/core-solo-dungeon-finder.patch",
